@@ -24,6 +24,7 @@
         <module>demo-method-reference</module>
         <module>demo-apt</module>
         <module>demo-proxy</module>
+        <module>demo-sql-generator</module>
     </modules>
 
     <!-- ============================================================
