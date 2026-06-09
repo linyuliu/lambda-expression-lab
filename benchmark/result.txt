@@ -1,0 +1,20 @@
+Benchmark                                        Mode  Cnt      Score      Error   Units
+BatchBenchmark.batch_apt                        thrpt    3  36811.062 ± 5602.220  ops/ms
+BatchBenchmark.batch_asm                        thrpt    3     40.287 ±    9.328  ops/ms
+BatchBenchmark.batch_methodRef                  thrpt    3     37.487 ±    5.889  ops/ms
+BatchBenchmark.batch_proxy                      thrpt    3     33.371 ±    4.372  ops/ms
+LambdaParseBenchmark.compositeExpr_apt           avgt    3     14.119 ±    1.517   ns/op
+LambdaParseBenchmark.compositeExpr_asm           avgt    3     40.097 ±    5.402   ns/op
+LambdaParseBenchmark.compositeExpr_javacPlugin   avgt    3    866.766 ± 1093.509   ns/op
+LambdaParseBenchmark.compositeExpr_methodRef     avgt    3     64.270 ±   10.079   ns/op
+LambdaParseBenchmark.compositeExpr_proxy         avgt    3     74.974 ±    6.183   ns/op
+LambdaParseBenchmark.property_apt                avgt    3      1.614 ±    0.108   ns/op
+LambdaParseBenchmark.property_asm                avgt    3     23.942 ±    0.588   ns/op
+LambdaParseBenchmark.property_javacPlugin        avgt    3    137.335 ±   64.410   ns/op
+LambdaParseBenchmark.property_methodRef          avgt    3     24.613 ±    3.510   ns/op
+LambdaParseBenchmark.property_proxy              avgt    3     30.016 ±    3.692   ns/op
+LambdaParseBenchmark.simpleExpr_apt              avgt    3      5.126 ±    0.443   ns/op
+LambdaParseBenchmark.simpleExpr_asm              avgt    3     16.861 ±    0.731   ns/op
+LambdaParseBenchmark.simpleExpr_javacPlugin      avgt    3    138.571 ±   30.568   ns/op
+LambdaParseBenchmark.simpleExpr_methodRef        avgt    3     27.302 ±    0.361   ns/op
+LambdaParseBenchmark.simpleExpr_proxy            avgt    3     33.285 ±    0.974   ns/op

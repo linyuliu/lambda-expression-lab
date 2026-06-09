@@ -1,20 +1,19 @@
 package com.example.benchmark;
 
-import com.example.benchmark.model.Getter;
+import com.example.benchmark.expr.Expr;
 import com.example.benchmark.model.User;
-import com.example.benchmark.model.UserEntity;
+import com.example.benchmark.route.*;
+import com.example.benchmark.route.ProxyRoute.UserEntity;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 批量解析基准测试 — 模拟 ORM 启动时批量解析所有实体的所有 getter。
+ * 批量解析基准测试 — 模拟 ORM 启动时解析 1000 个 getter。
  *
- * <p>测试 100 次解析的总耗时，对比不同路线的吞吐量差异。</p>
+ * <p>衡量批量吞吐量（ops/ms），对比不同路线在高并发场景下的表现。</p>
  */
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
@@ -24,54 +23,54 @@ import java.util.concurrent.TimeUnit;
 @Fork(1)
 public class BatchBenchmark {
 
-    private List<Getter<User, Integer>> getters;
+    private static final int N = 1000;
+
+    private MethodRefRoute.Getter<User, Integer>[] ageGetters;
     private UserEntity proxy;
 
     @Setup
+    @SuppressWarnings("unchecked")
     public void setup() {
-        getters = new ArrayList<Getter<User, Integer>>();
-        for (int i = 0; i < 100; i++) {
-            getters.add(User::getAge);
+        ageGetters = new MethodRefRoute.Getter[N];
+        for (int i = 0; i < N; i++) {
+            ageGetters[i] = User::getAge;
         }
-        proxy = ProxyRecorder.createProxy(UserEntity.class);
+        proxy = ProxyRoute.createProxy(UserEntity.class);
     }
 
-    /**
-     * 批量 Method Reference 解析 — 100 次。
-     */
     @Benchmark
-    public int batchMethodReference() {
+    public int batch_methodRef() {
         int sum = 0;
-        for (Getter<User, Integer> getter : getters) {
-            sum += LambdaUtils.propertyOf(getter).length();
+        for (int i = 0; i < N; i++) {
+            sum += MethodRefRoute.parseProperty(ageGetters[i]).getName().length();
         }
         return sum;
     }
 
-    /**
-     * 批量 JDK Proxy 录制 — 100 次。
-     */
     @Benchmark
-    public int batchProxyRecording() {
+    public int batch_apt() {
         int sum = 0;
-        for (int i = 0; i < 100; i++) {
-            ProxyRecorder.startRecording();
-            proxy.getAge();
-            List<String> path = ProxyRecorder.stopRecording();
-            sum += path.get(0).length();
+        for (int i = 0; i < N; i++) {
+            sum += AptRoute.parseProperty(AptRoute.QUser.user.age).getName().length();
         }
         return sum;
     }
 
-    /**
-     * 批量基线 — 100 次直接 getter 调用。
-     */
     @Benchmark
-    public int batchBaseline() {
-        User user = new User(1L, "Tom", 25, "tom@example.com", false);
+    public int batch_asm() {
+        AsmRoute.SerializablePredicate<User> lambda = u -> u.getAge() > 0;
         int sum = 0;
-        for (int i = 0; i < 100; i++) {
-            sum += user.getAge();
+        for (int i = 0; i < N; i++) {
+            sum += AsmRoute.parseProperty(lambda).getName().length();
+        }
+        return sum;
+    }
+
+    @Benchmark
+    public int batch_proxy() {
+        int sum = 0;
+        for (int i = 0; i < N; i++) {
+            sum += ProxyRoute.recordProperty(proxy, UserEntity::getAge).getName().length();
         }
         return sum;
     }

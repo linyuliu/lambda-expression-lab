@@ -12,13 +12,8 @@ public class User {
 
     public User() {}
     public User(Long id, String name, Integer age, String email, Boolean deleted) {
-        this.id = id;
-        this.name = name;
-        this.age = age;
-        this.email = email;
-        this.deleted = deleted;
+        this.id = id; this.name = name; this.age = age; this.email = email; this.deleted = deleted;
     }
-
     public Long getId() { return id; }
     public String getName() { return name; }
     public Integer getAge() { return age; }

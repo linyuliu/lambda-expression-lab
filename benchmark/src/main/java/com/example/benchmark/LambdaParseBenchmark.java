@@ -1,174 +1,160 @@
 package com.example.benchmark;
 
-import com.example.benchmark.model.Getter;
+import com.example.benchmark.expr.Expr;
 import com.example.benchmark.model.User;
-import com.example.benchmark.model.UserEntity;
+import com.example.benchmark.route.*;
+import com.example.benchmark.route.ProxyRoute.UserEntity;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
 
-import java.io.Serializable;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Lambda 解析基准测试 — 对比五条技术路线。
+ * Lambda 解析基准测试 — 五条路线等价对比。
  *
- * <p>JDK 8 / JDK 17 双版本兼容。</p>
+ * <p>三条场景，难度递增：</p>
+ * <ol>
+ *   <li>property — 只提取属性名</li>
+ *   <li>simpleExpr — 构建 age > 18</li>
+ *   <li>compositeExpr — 构建 age > 18 AND name = "Tom"</li>
+ * </ol>
  *
- * <h2>运行方式</h2>
+ * <p>每条路线做等价工作，最终都产出 {@link Expr} 对象。</p>
+ *
+ * <h2>运行</h2>
  * <pre>
- * # JDK 17（默认）
  * mvn clean package && java -jar target/benchmarks.jar
- *
- * # JDK 8
- * mvn clean package -Djdk.version=8 && java -jar target/benchmarks.jar
  * </pre>
- *
- * <h2>测试指标</h2>
- * <ul>
- *   <li>AverageTime — 平均耗时（微秒）</li>
- *   <li>Throughput — 吞吐量（ops/us）</li>
- * </ul>
  */
 @BenchmarkMode(Mode.AverageTime)
-@OutputTimeUnit(TimeUnit.MICROSECONDS)
+@OutputTimeUnit(TimeUnit.NANOSECONDS)
 @State(Scope.Benchmark)
-@Warmup(iterations = 3, time = 1)
-@Measurement(iterations = 5, time = 1)
-@Fork(1)
+@Warmup(iterations = 5, time = 1)
+@Measurement(iterations = 8, time = 1)
+@Fork(2)
 public class LambdaParseBenchmark {
 
-    /** Method Reference 用的 Getter */
-    private Getter<User, Integer> ageGetter;
+    // Method Reference 用
+    private MethodRefRoute.Getter<User, Integer> ageGetter;
+    private MethodRefRoute.Getter<User, String> nameGetter;
 
-    /** JDK Proxy 用的代理 */
+    // ASM 用
+    private AsmRoute.SerializablePredicate<User> ageLambda;
+    private AsmRoute.SerializablePredicate<User> nameLambda;
+
+    // Proxy 用
     private UserEntity proxy;
-
-    /** 预热用的计数器 */
-    private int counter;
 
     @Setup
     public void setup() {
         ageGetter = User::getAge;
-        proxy = ProxyRecorder.createProxy(UserEntity.class);
-        counter = 0;
+        nameGetter = User::getName;
+        ageLambda = u -> u.getAge() > 0;
+        nameLambda = u -> u.getName() != null;
+        proxy = ProxyRoute.createProxy(UserEntity.class);
     }
 
-    // ============================================================
-    // 路线 1: Method Reference (MyBatis Plus)
-    // ============================================================
+    // ================================================================
+    // 场景 1: 只提取属性名 → Expr.property
+    // ================================================================
 
-    /**
-     * Method Reference 解析 — 从 User::getAge 提取属性名。
-     * 原理：SerializedLambda + 反射读取 implMethodName。
-     */
     @Benchmark
-    public String methodReference() {
-        return LambdaUtils.propertyOf(ageGetter);
+    public Expr property_methodRef() {
+        return MethodRefRoute.parseProperty(ageGetter);
     }
 
-    // ============================================================
-    // 路线 2: APT (QueryDSL)
-    // ============================================================
-
-    /**
-     * APT 预生成元模型访问 — 模拟 QUser.user.age。
-     * 原理：编译期生成的 Q 类，运行时直接读取字段引用。
-     * 这里用直接属性名访问模拟（无运行时开销）。
-     */
     @Benchmark
-    public String aptFieldAccess() {
-        // 模拟 QUser.user.age 的开销：直接字段访问
-        // 真实场景中 Q 类是编译期生成的，这里测量的是字段读取本身
-        return "age";
+    public Expr property_apt() {
+        return AptRoute.parseProperty(AptRoute.QUser.user.age);
     }
 
-    // ============================================================
-    // 路线 3: ASM Bytecode (简化版)
-    // ============================================================
-
-    /**
-     * ASM 字节码解析 — 模拟 Lambda 字节码分析的开销。
-     * 原理：SerializedLambda 获取方法名 → 模拟字节码读取。
-     *
-     * 注意：完整的 ASM 解析需要加载 .class 文件，这里只测量
-     * SerializedLambda 提取的开销（ASM 部分需要 .class 文件环境）。
-     */
     @Benchmark
-    public String asmBytecode() {
-        // 测量 SerializedLambda 提取的开销
-        String methodName = LambdaUtils.toSerializedLambda(ageGetter).getImplMethodName();
-        // 模拟属性名解析
-        return LambdaUtils.resolvePropertyName(methodName);
+    public Expr property_asm() {
+        return AsmRoute.parseProperty(ageLambda);
     }
 
-    // ============================================================
-    // 路线 4: Javac Plugin (源码解析)
-    // ============================================================
-
-    /**
-     * Javac Plugin 源码解析 — 模拟正则解析 Lambda 源码的开销。
-     * 原理：正则表达式匹配 Lambda 模式。
-     */
     @Benchmark
-    public String javacPlugin() {
-        // 模拟从源码 "u -> u.getAge() > 18" 中提取属性名
-        String source = "u -> u.getAge() > 18";
-        int start = source.indexOf(".get") + 4;
-        int end = source.indexOf("()", start);
-        String methodName = source.substring(start, end);
-        return LambdaUtils.resolvePropertyName(methodName);
+    public Expr property_javacPlugin() {
+        return JavacPluginRoute.parseFromSource("u -> u.getAge() > 0");
     }
 
-    // ============================================================
-    // 路线 5: JDK Proxy Recording
-    // ============================================================
-
-    /**
-     * JDK Proxy 录制 — 通过代理对象录制 getter 调用路径。
-     * 原理：Proxy.newProxyInstance + InvocationHandler 拦截。
-     */
     @Benchmark
-    public String proxyRecording() {
-        ProxyRecorder.startRecording();
-        proxy.getAge();
-        java.util.List<String> path = ProxyRecorder.stopRecording();
-        return ProxyRecorder.resolvePropertyName(path.get(0));
+    public Expr property_proxy() {
+        return ProxyRoute.recordProperty(proxy, UserEntity::getAge);
     }
 
-    // ============================================================
-    // 基线：直接方法调用（无解析开销）
-    // ============================================================
+    // ================================================================
+    // 场景 2: 简单比较 age > 18 → Expr.compare
+    // ================================================================
 
-    /**
-     * 基线 — 直接 getter 调用，无任何解析。
-     * 用于对比其他路线的额外开销。
-     */
     @Benchmark
-    public Integer baseline() {
-        return ageGetter.get(new User(1L, "Tom", 25, "tom@example.com", false));
+    public Expr simpleExpr_methodRef() {
+        return MethodRefRoute.parseAgeGt18(ageGetter);
     }
 
-    // ============================================================
+    @Benchmark
+    public Expr simpleExpr_apt() {
+        return AptRoute.parseAgeGt18();
+    }
+
+    @Benchmark
+    public Expr simpleExpr_asm() {
+        return AsmRoute.parseAgeGt18(ageLambda);
+    }
+
+    @Benchmark
+    public Expr simpleExpr_javacPlugin() {
+        return JavacPluginRoute.parseAgeGt18();
+    }
+
+    @Benchmark
+    public Expr simpleExpr_proxy() {
+        return ProxyRoute.parseAgeGt18(proxy);
+    }
+
+    // ================================================================
+    // 场景 3: 组合条件 age > 18 AND name = "Tom" → Expr.and
+    // ================================================================
+
+    @Benchmark
+    public Expr compositeExpr_methodRef() {
+        return MethodRefRoute.parseAgeGt18AndNameEq(ageGetter, nameGetter);
+    }
+
+    @Benchmark
+    public Expr compositeExpr_apt() {
+        return AptRoute.parseAgeGt18AndNameEq();
+    }
+
+    @Benchmark
+    public Expr compositeExpr_asm() {
+        return AsmRoute.parseAgeGt18AndNameEq(ageLambda, nameLambda);
+    }
+
+    @Benchmark
+    public Expr compositeExpr_javacPlugin() {
+        return JavacPluginRoute.parseAgeGt18AndNameEq();
+    }
+
+    @Benchmark
+    public Expr compositeExpr_proxy() {
+        return ProxyRoute.parseAgeGt18AndNameEq(proxy);
+    }
+
+    // ================================================================
     // 入口
-    // ============================================================
+    // ================================================================
 
     public static void main(String[] args) throws Exception {
-        System.out.println("╔══════════════════════════════════════════════════════════╗");
-        System.out.println("║     Lambda Expression Lab — JMH Benchmark                ║");
-        System.out.println("║     五条技术路线性能对比                                    ║");
-        System.out.println("╚══════════════════════════════════════════════════════════╝");
+        String ver = System.getProperty("java.version");
+        System.out.println("=== Lambda Expression Lab Benchmark ===");
+        System.out.println("JDK: " + ver);
         System.out.println();
 
-        // 检测 JDK 版本
-        String javaVersion = System.getProperty("java.version");
-        System.out.println("JDK 版本: " + javaVersion);
-        System.out.println();
-
-        // 运行 JMH
         new Runner(new OptionsBuilder()
             .include(LambdaParseBenchmark.class.getSimpleName())
-            .forks(1)
+            .forks(2)
             .build())
             .run();
     }

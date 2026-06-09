@@ -5,7 +5,7 @@
   <artifactId>benchmark</artifactId>
   <name>Lambda Expression Lab Benchmark</name>
   <version>1.0-SNAPSHOT</version>
-  <description>JMH 基准测试 — JDK 8 / JDK 17 双版本兼容</description>
+  <description>JMH — JDK 8/17 双版本兼容，五条路线等价对比</description>
   <build>
     <plugins>
       <plugin>
