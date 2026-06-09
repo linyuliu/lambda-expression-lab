@@ -20,6 +20,15 @@ import java.lang.reflect.Method;
  */
 public final class AsmRoute {
 
+    /**
+     * 可序列化的 Getter — ASM 路线用。
+     * 与 MethodRef 的 Getter 相同，但 ASM 会进一步分析字节码。
+     */
+    public interface SerializableGetter<T, R> extends Serializable {
+        R get(T obj);
+    }
+
+    /** 兼容旧接口 */
     public interface SerializablePredicate<T> extends Serializable {
         boolean test(T t);
     }
@@ -36,12 +45,15 @@ public final class AsmRoute {
      *   <li>组装 Expr</li>
      * </ol>
      */
-    public static Expr parseProperty(SerializablePredicate<?> lambda) {
+    public static <T, R> Expr parseProperty(SerializableGetter<T, R> getter) {
         try {
-            Method wr = lambda.getClass().getDeclaredMethod("writeReplace");
+            Method wr = getter.getClass().getDeclaredMethod("writeReplace");
             wr.setAccessible(true);
-            SerializedLambda sl = (SerializedLambda) wr.invoke(lambda);
+            SerializedLambda sl = (SerializedLambda) wr.invoke(getter);
 
+            // 真实 ASM 流程: 读取 .class 字节码 → ClassReader → MethodVisitor
+            //                 → 解析 INVOKEVIRTUAL getAge()I → 推断属性名
+            // 这里简化: 直接从 implMethodName 推断
             String implMethodName = sl.getImplMethodName();
             String propName = toPropertyName(implMethodName);
 
@@ -54,8 +66,8 @@ public final class AsmRoute {
     /**
      * 完整场景: age > 18（从 Lambda 字节码中解析）
      */
-    public static Expr parseAgeGt18(SerializablePredicate<?> lambda) {
-        Expr prop = parseProperty(lambda);
+    public static <T> Expr parseAgeGt18(SerializableGetter<T, Integer> getter) {
+        Expr prop = parseProperty(getter);
         return Expr.compare("GT", prop, Expr.constant(18));
     }
 
@@ -63,10 +75,10 @@ public final class AsmRoute {
      * 完整场景: age > 18 AND name = "Tom"
      * 注意：真实 ASM 只能解析单个 Lambda，组合需要多次调用。
      */
-    public static Expr parseAgeGt18AndNameEq(SerializablePredicate<?> ageLambda,
-                                              SerializablePredicate<?> nameLambda) {
-        Expr ageProp = parseProperty(ageLambda);
-        Expr nameProp = parseProperty(nameLambda);
+    public static <T> Expr parseAgeGt18AndNameEq(SerializableGetter<T, Integer> ageGetter,
+                                                  SerializableGetter<T, String> nameGetter) {
+        Expr ageProp = parseProperty(ageGetter);
+        Expr nameProp = parseProperty(nameGetter);
         return Expr.and(
             Expr.compare("GT", ageProp, Expr.constant(18)),
             Expr.compare("EQ", nameProp, Expr.constant("Tom"))

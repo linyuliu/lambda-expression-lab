@@ -58,7 +58,7 @@ public class BatchBenchmark {
 
     @Benchmark
     public int batch_asm() {
-        AsmRoute.SerializablePredicate<User> lambda = u -> u.getAge() > 0;
+        AsmRoute.SerializableGetter<User, Integer> lambda = User::getAge;
         int sum = 0;
         for (int i = 0; i < N; i++) {
             sum += AsmRoute.parseProperty(lambda).getName().length();

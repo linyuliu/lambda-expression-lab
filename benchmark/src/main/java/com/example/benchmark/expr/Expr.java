@@ -79,10 +79,24 @@ public final class Expr {
             case PROPERTY: return name;
             case CONSTANT: return String.valueOf(value);
             case COMPARE: return left + " " + name + " " + right;
-            case AND: return left + " AND " + right;
-            case OR:  return left + " OR " + right;
+            case AND: return joinOperands(" AND ");
+            case OR:  return joinOperands(" OR ");
             case NOT: return "NOT " + left;
             default: return "?";
         }
+    }
+
+    private String joinOperands(String sep) {
+        if (operands != null && operands.length > 0) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < operands.length; i++) {
+                if (i > 0) sb.append(sep);
+                sb.append(operands[i]);
+            }
+            return sb.toString();
+        }
+        if (left != null && right != null) return left + sep + right;
+        if (left != null) return String.valueOf(left);
+        return "?";
     }
 }

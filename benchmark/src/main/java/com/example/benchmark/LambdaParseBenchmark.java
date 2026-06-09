@@ -40,8 +40,8 @@ public class LambdaParseBenchmark {
     private MethodRefRoute.Getter<User, String> nameGetter;
 
     // ASM 用
-    private AsmRoute.SerializablePredicate<User> ageLambda;
-    private AsmRoute.SerializablePredicate<User> nameLambda;
+    private AsmRoute.SerializableGetter<User, Integer> ageLambda;
+    private AsmRoute.SerializableGetter<User, String> nameLambda;
 
     // Proxy 用
     private UserEntity proxy;
@@ -50,8 +50,8 @@ public class LambdaParseBenchmark {
     public void setup() {
         ageGetter = User::getAge;
         nameGetter = User::getName;
-        ageLambda = u -> u.getAge() > 0;
-        nameLambda = u -> u.getName() != null;
+        ageLambda = User::getAge;
+        nameLambda = User::getName;
         proxy = ProxyRoute.createProxy(UserEntity.class);
     }
 
