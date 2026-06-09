@@ -25,6 +25,7 @@
         <module>demo-apt</module>
         <module>demo-proxy</module>
         <module>demo-bytecode</module>
+        <module>demo-javac-plugin</module>
         <module>demo-sql-generator</module>
     </modules>
 
