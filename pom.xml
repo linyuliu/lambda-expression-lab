@@ -23,6 +23,7 @@
         <module>common-expression</module>
         <module>demo-method-reference</module>
         <module>demo-apt</module>
+        <module>demo-proxy</module>
     </modules>
 
     <!-- ============================================================
