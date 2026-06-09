@@ -67,9 +67,9 @@
   </dependencies>
   <properties>
     <jmh.version>1.37</jmh.version>
+    <maven.compiler.source>${jdk.version}</maven.compiler.source>
     <maven.compiler.target>${jdk.version}</maven.compiler.target>
     <uberjar.name>benchmarks</uberjar.name>
-    <maven.compiler.source>${jdk.version}</maven.compiler.source>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jdk.version>17</jdk.version>
   </properties>
